@@ -26,7 +26,8 @@ function toast(msg, ms = 3200) {
 }
 
 // ── Settings & units ──────────────────────────────────
-const DEFAULTS = { temp: 'C', wind: 'kmh', pressure: 'hPa', precip: 'mm', dist: 'km', clock: '24', aqi: 'us' };
+const DEFAULTS = { temp: 'C', wind: 'kmh', pressure: 'hPa', precip: 'mm', dist: 'km', clock: '24', aqi: 'us',
+  alertNews: 'on', alertRegional: 'on', alertMarkets: 'on', alertWeather: 'on', newsRegion: 'auto' };
 const S = Object.assign({}, DEFAULTS, store.get('settings', {}));
 const BFT = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
 const U = {
@@ -213,6 +214,7 @@ async function loadPlace(p) {
   Object.assign(state, { aq, marine, mins, nws, loadedAt: Date.now() });
   renderAll();
   setBusy(false);
+  if (typeof NewsUI !== 'undefined') NewsUI.afterWeather(state.wx);
 }
 function setBusy(b) { $('#refresh-btn').classList.toggle('spin', b); }
 
@@ -849,13 +851,24 @@ const SETTINGS = [
   ['clock', 'Time format', [['24', '24-hour'], ['12', '12-hour']]],
   ['aqi', 'Air quality index', [['us', 'US EPA'], ['eu', 'European']]],
 ];
-function renderSettings() {
-  $('#settings-rows').innerHTML = SETTINGS.map(([k, label, opts]) => `<div class="set-row"><label>${label}</label>
+const ONOFF = [['on', 'On'], ['off', 'Off']];
+const ALERT_SETTINGS = [
+  ['alertNews', 'Breaking news (India & world)', ONOFF],
+  ['alertRegional', 'Major news in my state', ONOFF],
+  ['alertMarkets', 'Big stock market moves', ONOFF],
+  ['alertWeather', 'Severe weather at my location', ONOFF],
+];
+const setRows = (list) => list.map(([k, label, opts]) => `<div class="set-row"><label>${label}</label>
     <div class="seg">${opts.map(([v, n]) => `<button data-set="${k}" data-v="${v}" class="${S[k] === v ? 'active' : ''}">${n}</button>`).join('')}</div></div>`).join('');
+function renderSettings() {
+  $('#settings-rows').innerHTML = setRows(SETTINGS);
+  $('#alert-rows').innerHTML = setRows(ALERT_SETTINGS);
+  if (typeof NewsUI !== 'undefined') NewsUI.renderSettings();
 }
 function openSheet(open) { $('#sheet-bg').classList.toggle('open', open); $('#settings-sheet').classList.toggle('open', open); }
 function applySetting(k, v) {
   S[k] = v; store.set('settings', S); renderSettings();
+  if (k.startsWith('alert')) { NewsUI.sync(); return; }
   renderAll();
   if (state.tab === 'places') { $('#world').dataset.done = ''; renderPlaces(); }
   WxMap.unitsChanged();
@@ -871,6 +884,7 @@ function switchTab(t) {
   if (t === 'places') renderPlaces();
   if (t === 'forecast' && state.wx) renderHourChart();
   if (t === 'sky' && state.wx) renderSky();
+  if (t === 'news') NewsUI.show();
 }
 
 // ── Events ────────────────────────────────────────────

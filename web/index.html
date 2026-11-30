@@ -3,7 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>SkyPulse Weather</title>
+<title>SkyPulse News &amp; Weather</title>
+<meta name="description" content="Live regional, national and world news by category, stock markets and severe-weather alerts for your location.">
+<meta name="theme-color" content="#0a1628">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -36,6 +41,27 @@
       </div>
       <div class="grid" id="details"></div>
       <div class="card" id="aq-mini"></div>
+    </div>
+  </section>
+
+  <!-- NEWS -->
+  <section class="page" id="page-news">
+    <div class="wrap">
+      <div id="notif-banner"></div>
+      <div class="news-bar">
+        <div class="seg news-feeds" id="news-feeds"></div>
+        <button class="icon-btn" id="news-refresh" aria-label="Refresh news">⟳</button>
+      </div>
+      <div class="muted news-upd" id="news-updated"></div>
+      <div class="set-row news-region hidden" id="news-region"></div>
+      <div class="chips" id="news-cats"></div>
+      <div class="search">
+        <span class="si">🔍</span>
+        <input id="news-search" type="search" placeholder="Search headlines" autocomplete="off">
+      </div>
+      <div id="news-head" class="wrap"></div>
+      <div class="news-list" id="news-list"></div>
+      <p class="card-note">Headlines from Google News, The Hindu, Times of India, NDTV, BBC, Indian Express, Economic Times, Mint and ESPNcricinfo, refreshed every 15 minutes. Market data from Yahoo Finance, may be delayed.</p>
     </div>
   </section>
 
@@ -136,6 +162,7 @@
 
 <nav class="tabs">
   <button class="tab active" data-tab="today"><span class="ti">🌤️</span>Today</button>
+  <button class="tab" data-tab="news"><span class="ti">📰</span>News</button>
   <button class="tab" data-tab="forecast"><span class="ti">📈</span>Forecast</button>
   <button class="tab" data-tab="map"><span class="ti">🗺️</span>Map</button>
   <button class="tab" data-tab="sky"><span class="ti">🌬️</span>Air &amp; Sky</button>
@@ -147,19 +174,24 @@
   <div class="grab"></div>
   <h2>Settings</h2>
   <div id="settings-rows"></div>
+  <h2 style="margin-top:18px">Alerts</h2>
+  <div id="notif-rows"></div>
+  <div id="alert-rows"></div>
   <p class="about">
-    SkyPulse Weather is free with no ads and no accounts. Forecasts come from <b>Open-Meteo</b> (ECMWF, GFS, ICON, GEM, JMA and other national models). Radar is from <b>RainViewer</b>, satellite imagery from <b>NASA GIBS</b>, and the interactive map from <b>Windy</b>.
+    SkyPulse is free with no ads and no accounts. News headlines are collected every 15 minutes from Google News and Indian and international publishers; tapping a story opens it on the publisher’s site. Forecasts come from <b>Open-Meteo</b> (ECMWF, GFS, ICON, GEM, JMA and other national models). Radar is from <b>RainViewer</b>, satellite imagery from <b>NASA GIBS</b>, and the interactive map from <b>Windy</b>.
     Place search uses Open-Meteo Geocoding, and place names come from BigDataCloud and OpenStreetMap. US official alerts come from the National Weather Service.
     The app works out the derived alerts, activity scores and sun and moon times on your device.
-    <br>Developed by Subrahmanyam · v2.0.1
+    <br>Developed by Subrahmanyam · v3.0.0
   </p>
 </div>
 <div id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="alertcore.js"></script>
 <script src="astro.js"></script>
 <script src="charts.js"></script>
 <script src="map.js"></script>
 <script src="app.js"></script>
+<script src="news.js"></script>
 </body>
 </html>

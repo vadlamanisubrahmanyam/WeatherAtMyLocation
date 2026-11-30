@@ -1,0 +1,63 @@
+name: News feed & website
+
+# Every 15 minutes: collect the latest news, market quotes and alerts, and publish them
+# together with the web app to GitHub Pages. The Android app and the website both read
+# the published data/ files.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build news data and website
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          NTFY_TOPIC: ${{ vars.NTFY_TOPIC }}
+        run: |
+          mkdir -p site
+          cp -r web/. site/
+          rm -rf site/data
+          node feeds/build.mjs site/data
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

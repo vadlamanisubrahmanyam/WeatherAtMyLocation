@@ -15,3 +15,7 @@ web-build/
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+
+# generated news data for local testing
+web/data/
+site/

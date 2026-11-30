@@ -1,0 +1,14 @@
+{
+  "name": "SkyPulse News & Weather",
+  "short_name": "SkyPulse",
+  "description": "Live regional, national and world news by category, stock markets and severe-weather alerts for your location.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a1628",
+  "theme_color": "#0a1628",
+  "icons": [
+    { "src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable" }
+  ]
+}

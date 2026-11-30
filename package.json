@@ -1,17 +1,23 @@
 {
   "name": "weatheratmylocation",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "main": "index.js",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
+    "android": "expo run:android",
     "prebuild": "expo prebuild --clean",
-    "embed": "node scripts/embed-html.js"
+    "embed": "node scripts/embed-html.js",
+    "news": "node feeds/build.mjs web/data",
+    "ios": "expo run:ios"
   },
   "dependencies": {
+    "@react-native-async-storage/async-storage": "2.1.2",
     "expo": "53.0.14",
+    "expo-background-task": "~0.2.8",
+    "expo-notifications": "~0.31.3",
     "expo-splash-screen": "0.30.10",
     "expo-status-bar": "2.2.3",
+    "expo-task-manager": "~13.1.6",
     "react": "19.0.0",
     "react-native": "0.79.6",
     "react-native-webview": "13.13.5"
