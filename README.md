@@ -26,7 +26,7 @@ Android app (Expo WebView) + website (GitHub Pages) • Developed by Subrahmanya
 |---|---|
 | Android phone | The app checks about every 15 minutes **even when it is closed** (background task) and posts a notification. Tap it to open the story |
 | Laptop/desktop | The website notifies you while it's open in a browser tab, which can be in the background. If you install it as an app (Chrome/Edge: ⋮ → Install), Chrome/Edge can also check while it's closed |
-| Optional, any device | Push via [ntfy](https://ntfy.sh), which works even with the browser closed (see "Optional: ntfy push" below) |
+| Instant push, any device | Through [ntfy](https://ntfy.sh): new alerts are pushed within seconds, even with the app or browser closed. See "Instant push" below |
 
 ---
 
@@ -79,28 +79,31 @@ Open-Meteo (forecast, models, air quality, marine, geocoding) · RainViewer (rad
 
 ---
 
-## Website & news feed setup (one-time, about 2 minutes)
+## How the news gets to the app and the website
 
-The news data and the website are published to **GitHub Pages** by the **News feed & website** workflow. The Android app reads its news from there too, so do this once:
+The **News feed & website** workflow runs every 15 minutes. It does three things:
+1. Collects the news and pushes the data to the `news-data` branch. The Android app reads it from there, and this **needs no setup**
+2. Pushes new alerts to ntfy (instant push)
+3. Publishes the website to GitHub Pages
 
+### Turn on the website (one-time)
 1. On GitHub open the repo → **Settings → Pages**
 2. Under **Build and deployment → Source**, choose **GitHub Actions**
-3. Go to **Actions → News feed & website → Run workflow** (after that it runs by itself every 15 minutes)
-4. When it turns green, your website is at **https://vadlamanisubrahmanyam.github.io/WeatherAtMyLocation/**
+3. **Actions → News feed & website → Run workflow**
+4. The site is at **https://vadlamanisubrahmanyam.github.io/WeatherAtMyLocation/**
 
-On your laptop, open the site → ⚙ Settings → **Turn on notifications** → Allow. To get alerts while the browser window is closed, install it: Chrome/Edge ⋮ menu → **Install SkyPulse**.
+Until you do this, the workflow's "pages" job shows as failed, but the app still gets its news.
 
-Notes
-- GitHub Actions schedules can run a few minutes late at busy times, so alerts usually arrive within 15–30 minutes of a story breaking
+### Instant push (ntfy, free, no account)
+- **Phone:** install **ntfy** from the Play Store → **+** → subscribe to `skypulse-uqjjxtov9o5j` (India & world). For your state, also subscribe to `skypulse-uqjjxtov9o5j-<state>`, e.g. `skypulse-uqjjxtov9o5j-telangana`
+- **Laptop:** open https://ntfy.sh/skypulse-uqjjxtov9o5j → **Subscribe** → allow notifications. You can also install ntfy.sh/app as a desktop app
+- The app's ⚙ Settings → Alerts shows these topic names and subscribe buttons
+- To use your own topic name, add a repo variable `NTFY_TOPIC` (Settings → Secrets and variables → Actions → Variables)
+
+### Notes
+- GitHub Actions schedules can run a few minutes late, so alerts arrive 15–30 minutes after a story is published
 - GitHub pauses scheduled workflows in a repo with no commits for 60 days. If the news stops updating, open Actions and click **Enable workflow**
-- If the repo is renamed or moved, update `FEED_URL` in `web/alertcore.js`
-
-### Optional: ntfy push (alerts with the browser closed, on any device)
-1. Pick a hard-to-guess topic name, e.g. `skypulse-` plus 10 random letters
-2. Repo → **Settings → Secrets and variables → Actions → Variables → New variable**: name `NTFY_TOPIC`, value = your topic
-3. Open https://ntfy.sh/app in your desktop browser, subscribe to the topic and allow notifications (or use the ntfy phone app)
-
-Breaking national and world news and market alerts are then pushed to that topic as well.
+- If the repo is renamed or moved, update `FEED_URL` in `web/alertcore.js` and the default topic in `.github/workflows/site.yml`
 
 ### Test the news locally
 ```bash
@@ -125,34 +128,10 @@ python3 generate_icons.py
 ```
 This creates `assets/icon.png`, `assets/adaptive-icon.png`, and `assets/splash.png`.
 
-### 3. Generate a release keystore (one-time)
-```bash
-keytool -genkeypair -v \
-  -keystore release.keystore \
-  -alias weatheratmylocation \
-  -keyalg RSA -keysize 2048 \
-  -validity 10000
-```
-Remember the passwords you set — you'll need them for the GitHub secrets below.
+### 3. Signing key
+Releases are signed with the committed key `android-keystore/weatheratmylocation-release.keystore` (PKCS12, alias `weatheratmylocation`, password `weatherKey2024`). Every build uses the same key, so a new APK installs over the old app. **Never delete or replace this file**, or the next update will need an uninstall.
 
-### 4. Base64-encode the keystore
-```bash
-# macOS / Linux
-base64 -i release.keystore | pbcopy   # copies to clipboard (macOS)
-base64 -i release.keystore            # print to terminal (Linux)
-```
-
-### 5. Add GitHub repository secrets
-Go to **Settings → Secrets and variables → Actions → New repository secret** and add:
-
-| Secret name        | Value                                      |
-|--------------------|--------------------------------------------|
-| `KEYSTORE_BASE64`  | Base64 output from step 4                  |
-| `KEY_ALIAS`        | `weatheratmylocation`                      |
-| `KEYSTORE_PASSWORD`| Password you set in step 3                 |
-| `KEY_PASSWORD`     | Key password you set in step 3             |
-
-### 6. Commit and push
+### 4. Commit and push
 ```bash
 git add .
 git commit -m "initial scaffold"

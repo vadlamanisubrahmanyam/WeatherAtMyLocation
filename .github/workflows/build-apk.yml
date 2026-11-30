@@ -41,40 +41,20 @@ jobs:
         env:
           NODE_ENV: production
 
-      # ── 5. Generate OR restore keystore ───────────────────────────
-      - name: Generate or restore keystore
+      # ── 5. Use the committed keystore ─────────────────────────────
+      # The same key signs every build, so new APKs install over the old app
+      # (a different key on each build forces an uninstall). Never replace this file.
+      - name: Use committed keystore
         run: |
-          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "🔑 Restoring keystore from secret..."
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
-          else
-            echo "⚠️  Generating new keystore (first run)..."
-            keytool -genkeypair -v \
-              -keystore android/app/release.keystore \
-              -alias weatheratmylocation \
-              -keyalg RSA -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Subrahmanyam, OU=WeatherAtMyLocation, O=Mobile Apps, L=Hyderabad, ST=Telangana, C=IN" \
-              -storepass weatherKey2024 \
-              -keypass weatherKey2024
-            echo ""
-            echo "════════════════════════════════════════════════════"
-            echo "  KEYSTORE_BASE64 — copy this into GitHub Secrets   "
-            echo "════════════════════════════════════════════════════"
-            base64 -w 0 android/app/release.keystore
-            echo ""
-            echo "════════════════════════════════════════════════════"
-          fi
+          cp android-keystore/weatheratmylocation-release.keystore android/app/release.keystore
+          keytool -list -keystore android/app/release.keystore -storetype PKCS12 -storepass weatherKey2024 | grep -i -A1 weatheratmylocation
 
       # ── 6. Patch app/build.gradle ─────────────────────────────────
       - name: Patch build.gradle
         run: |
-          ALIAS="${{ secrets.KEY_ALIAS }}"
-          STORE_PASS="${{ secrets.KEYSTORE_PASSWORD }}"
-          KEY_PASS="${{ secrets.KEY_PASSWORD }}"
-          [ -z "$ALIAS" ]      && ALIAS="weatheratmylocation"
-          [ -z "$STORE_PASS" ] && STORE_PASS="weatherKey2024"
-          [ -z "$KEY_PASS" ]   && KEY_PASS="weatherKey2024"
+          ALIAS="weatheratmylocation"
+          STORE_PASS="weatherKey2024"
+          KEY_PASS="weatherKey2024"
 
           python3 - "$ALIAS" "$STORE_PASS" "$KEY_PASS" << 'PYEOF'
           import sys

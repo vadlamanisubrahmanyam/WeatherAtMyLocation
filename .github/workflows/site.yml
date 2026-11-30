@@ -1,8 +1,10 @@
 name: News feed & website
 
-# Every 15 minutes: collect the latest news, market quotes and alerts, and publish them
-# together with the web app to GitHub Pages. The Android app and the website both read
-# the published data/ files.
+# Every 15 minutes: collect the latest news, market quotes and alerts.
+#  1. The data is force-pushed to the `news-data` branch (one commit, no history build-up).
+#     The Android app reads it from raw.githubusercontent.com, so this needs no repo settings.
+#  2. The website (web/ + data) is deployed to GitHub Pages. That needs Settings → Pages →
+#     Source = "GitHub Actions"; until then only this step fails and the app still gets news.
 on:
   schedule:
     - cron: '*/15 * * * *'
@@ -10,19 +12,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
-  group: pages
+  group: news-feed
   cancel-in-progress: false
 
 jobs:
-  build:
+  news:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,32 +31,49 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Configure GitHub Pages
-        id: pages
-        uses: actions/configure-pages@v5
-
-      - name: Build news data and website
+      - name: Collect news, markets and alerts
         env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }}
-          NTFY_TOPIC: ${{ vars.NTFY_TOPIC }}
+          PREV_URL: https://raw.githubusercontent.com/${{ github.repository }}/news-data/
+          NTFY_TOPIC: ${{ vars.NTFY_TOPIC || 'skypulse-uqjjxtov9o5j' }}
+        run: node feeds/build.mjs out/data
+
+      - name: Publish data to the news-data branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out
+          git init -q -b news-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "News update $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" news-data
+
+      - name: Assemble website
         run: |
           mkdir -p site
           cp -r web/. site/
           rm -rf site/data
-          node feeds/build.mjs site/data
+          cp -r out/data site/data
 
-      - name: Upload site
+      - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
-  deploy:
-    needs: build
+  pages:
+    needs: news
     runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

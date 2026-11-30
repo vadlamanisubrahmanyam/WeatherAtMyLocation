@@ -3,8 +3,8 @@
 (function (root) {
   'use strict';
 
-  /** Where the news feed and alerts are published (GitHub Pages). Change here if the repo moves. */
-  var FEED_URL = 'https://vadlamanisubrahmanyam.github.io/WeatherAtMyLocation/';
+  /** Where the news data is published (news-data branch, written by .github/workflows/site.yml). Change if the repo moves. */
+  var FEED_URL = 'https://raw.githubusercontent.com/vadlamanisubrahmanyam/WeatherAtMyLocation/news-data/';
   var HOUR = 3600e3;
 
   var DEFAULT_PREFS = { alertNews: 'on', alertRegional: 'on', alertMarkets: 'on', alertWeather: 'on' };
@@ -134,7 +134,9 @@
       var firstRun = !st.seen;
       var seen = st.seen || [];
       var fresh = list.filter(function (n) { return seen.indexOf(n.id) < 0; });
-      var send = firstRun ? fresh.filter(function (n) { return n.kind === 'weather'; }) : fresh;
+      // First check: don't replay every older alert — send weather plus the single latest news alert,
+      // so a fresh install shows straight away that alerts work.
+      var send = firstRun ? fresh.filter(function (n) { return n.kind === 'weather'; }).concat(fresh.filter(function (n) { return n.kind === 'news'; }).slice(0, 1)) : fresh;
       // weather first, then critical news
       send.sort(function (a, b) { return (a.kind === 'weather' ? 0 : 1) - (b.kind === 'weather' ? 0 : 1) || (a.level === 'critical' ? 0 : 1) - (b.level === 'critical' ? 0 : 1); });
       var extra = Math.max(0, send.length - max);

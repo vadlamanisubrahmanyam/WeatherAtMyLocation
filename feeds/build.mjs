@@ -11,8 +11,8 @@
  *   <out>/alerts.json            important-news alerts (small; polled by the phone and the website)
  *
  * Usage:  node feeds/build.mjs [outDir]      (default: site/data)
- * Env:    SITE_URL     deployed site base URL, used to read the previous alerts.json
- *         NTFY_TOPIC   optional ntfy.sh topic; new national alerts are also pushed there
+ * Env:    PREV_URL     base URL of the previously published data (news-data branch), to read the last alerts.json
+ *         NTFY_TOPIC   ntfy.sh topic for instant push (national alerts → topic, state alerts → topic-<state>)
  *
  * No dependencies — Node 20+ only.
  */
@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const OUT = path.resolve(process.argv[2] || 'site/data');
-const SITE_URL = (process.env.SITE_URL || '').replace(/\/?$/, '/');
+const PREV_URL = (process.env.PREV_URL || '').replace(/\/?$/, '/');
 const NTFY_TOPIC = (process.env.NTFY_TOPIC || '').trim();
 const NOW = Date.now();
 const HOUR = 3600e3;
@@ -112,8 +112,11 @@ function importance(title) {
   if (/\bresign(s|ed|ation)?\b|\barrested\b/i.test(title) && LEADER.test(title)) s = Math.max(s, 3);
   // big market moves described in headlines
   if (/\b(sensex|nifty|stock market|markets?)\b/i.test(title) && /\b(crash(es|ed)?|plunges?|tanks|bloodbath|soars?|skyrockets?|biggest (single-day )?(fall|gain|jump))\b/i.test(title)) s = Math.max(s, 3);
+  // follow-up coverage of older events is not breaking news
+  if (/\b(probe|inquiry|investigation|report finds|anniversary|years? (after|since|ago)|months? after|remembers?|recalls?|documentary|explained|explainer|opinion|editorial)\b/i.test(title)) s = Math.max(0, s - 2);
   return s;
 }
+const AlertTitle = (a) => (a.kind === 'market' ? '' : a.level === 'critical' ? 'BREAKING: ' : '') + a.title;
 const words = (t) => new Set(norm(t).split(' ').filter((w) => w.length > 3));
 function similar(a, b) { const A = words(a), B = words(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / Math.max(1, Math.min(A.size, B.size)) >= 0.4; }
 
@@ -261,8 +264,8 @@ async function main() {
 
   // Merge with the alerts already published, so each alert keeps its first-seen time and is only "new" once.
   let prev = [];
-  if (SITE_URL !== '/') {
-    try { prev = JSON.parse(await fetchText(SITE_URL + 'data/alerts.json', 10000)).alerts || []; } catch (e) { console.log('No previous alerts.json:', e.message); }
+  if (PREV_URL !== '/') {
+    try { prev = JSON.parse(await fetchText(PREV_URL + 'data/alerts.json', 10000)).alerts || []; } catch (e) { console.log('No previous alerts.json:', e.message); }
   }
   const prevIds = new Set(prev.map((a) => a.id));
   const known = prev.map((a) => a.title);
@@ -283,7 +286,7 @@ async function main() {
   // 5. Write
   const write = (f, obj) => fs.writeFileSync(path.join(OUT, f), JSON.stringify(obj));
   const regionsIndex = REGIONS.map(([name], i) => ({ slug: slug(name), name, count: regionLists[i].length }));
-  write('news.json', { updated: NOW, sections, markets, regions: regionsIndex });
+  write('news.json', { updated: NOW, sections, markets, regions: regionsIndex, push: NTFY_TOPIC ? { ntfy: NTFY_TOPIC } : null });
   REGIONS.forEach(([name], i) => write(`regional/${slug(name)}.json`, { updated: NOW, region: name, slug: slug(name), items: regionLists[i] }));
   write('alerts.json', { updated: NOW, alerts });
 
@@ -293,12 +296,16 @@ async function main() {
   added.forEach((a) => console.log(`  + [${a.level}/${a.scope}${a.region ? ':' + a.region : ''}] ${a.title}`));
   if (failures.length) console.log(`Failed sources (${failures.length}):\n  ` + failures.join('\n  '));
 
-  // 6. Optional: push new national/international alerts to an ntfy.sh topic (desktop/phone push with the site closed)
+  // 6. Instant push through ntfy.sh (phone app / desktop browser, works with everything closed).
+  //    National + world + market alerts go to <topic>; each state's alerts go to <topic>-<state-slug>.
   if (NTFY_TOPIC && prev.length) { // skip on the very first run so an empty history doesn't flood the topic
-    for (const a of added.filter((x) => x.scope !== 'regional')) {
+    for (const a of added) {
+      const topic = a.scope === 'regional' ? `${NTFY_TOPIC}-${a.region}` : NTFY_TOPIC;
       try {
-        await fetch(`https://ntfy.sh/${encodeURIComponent(NTFY_TOPIC)}`, { method: 'POST', body: a.body,
-          headers: { Title: a.title.replace(/[^\x20-\x7E]/g, ''), Click: a.url, Tags: a.kind === 'market' ? 'chart_with_upwards_trend' : 'newspaper', Priority: a.level === 'critical' ? '5' : '4' } });
+        const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ topic, title: AlertTitle(a), message: a.body || ' ', click: a.url, priority: a.level === 'critical' ? 5 : 4,
+            tags: [a.kind === 'market' ? 'chart_with_upwards_trend' : a.scope === 'regional' ? 'round_pushpin' : 'newspaper'] }) });
+        if (!r.ok) console.log(`ntfy ${topic}: HTTP ${r.status}`);
       } catch (e) { console.log('ntfy failed:', e.message); }
     }
   }

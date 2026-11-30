@@ -4,7 +4,7 @@
 
 // In the Android app the page is served from https://localhost; on the website it sits next to data/.
 const IN_APP = !!window.ReactNativeWebView || location.origin === 'https://localhost';
-const FEED = IN_APP || location.protocol === 'file:' ? AlertCore.FEED_URL : new URL('.', location.href).href;
+let FEED = IN_APP || location.protocol === 'file:' ? AlertCore.FEED_URL : new URL('.', location.href).href;
 
 const NEWS_FEEDS = [['top', 'Top'], ['regional', 'My state'], ['national', 'India'], ['international', 'World']];
 const NEWS_CATS = [['all', 'All'], ['politics', 'Politics'], ['markets', 'Stock market'], ['business', 'Business'], ['sports', 'Sports'], ['tech', 'Tech'],
@@ -32,7 +32,14 @@ async function loadNews(force) {
   $('#news-refresh') && $('#news-refresh').classList.add('spin');
   const t = Math.floor(Date.now() / 60000);
   try {
-    const [data, alerts] = await Promise.all([getJSON(`${FEED}data/news.json?t=${t}`), getJSON(`${FEED}data/alerts.json?t=${t}`).catch(() => null)]);
+    let data;
+    try { data = await getJSON(`${FEED}data/news.json?t=${t}`); }
+    catch (e) {
+      if (FEED === AlertCore.FEED_URL) throw e;
+      FEED = AlertCore.FEED_URL; // website without its own data/ (e.g. Pages not deployed yet): use the news-data branch
+      data = await getJSON(`${FEED}data/news.json?t=${t}`);
+    }
+    const alerts = await getJSON(`${FEED}data/alerts.json?t=${t}`).catch(() => null);
     News.data = data; News.alerts = alerts; News.loadedAt = Date.now();
     const r = newsRegion();
     if (r) await loadRegion(r, force);
@@ -237,9 +244,28 @@ function renderNotifSettings() {
     : 'Notifications are blocked for this site. Click the icon left of the address bar → Site settings → Notifications → Allow, then reload.';
   const btn = st === 'off' ? '<button class="seg-btn" id="notif-enable">Turn on notifications</button>'
     : st === 'on' ? '<button class="seg-btn" id="notif-test">Send a test alert</button>' : '';
-  el.innerHTML = `<div class="set-row"><label>Push notifications</label><span class="muted">${text}</span></div>
+  el.innerHTML = `<div class="set-row"><label>${IN_APP ? 'App notifications' : 'Browser notifications'}</label><span class="muted">${text}</span></div>
     ${btn ? `<div class="set-row">${btn}</div>` : ''}
-    <p class="card-note" style="margin:0 0 6px">${st === 'blocked' ? blocked : note}</p>`;
+    <p class="card-note" style="margin:0 0 6px">${st === 'blocked' ? blocked : note}</p>
+    <div id="ntfy-rows"></div>`;
+  renderNtfy();
+}
+
+// Instant server push via ntfy.sh: arrives within seconds, even with the app/browser closed.
+function renderNtfy() {
+  const el = $('#ntfy-rows'); if (!el) return;
+  const topic = News.data && News.data.push && News.data.push.ntfy;
+  if (!topic) { if (!News.data) loadNews().then(renderNtfy); el.innerHTML = ''; return; }
+  const region = newsRegion();
+  const link = (t, label) => `<a class="seg-btn ntfy-link" href="https://ntfy.sh/${encodeURIComponent(t)}" target="_blank" rel="noopener">${label}</a>`;
+  el.innerHTML = `<div class="set-row"><label>Instant push (ntfy)</label><span class="muted">free · no account</span></div>
+    <p class="card-note" style="margin:0 0 8px">Breaking news is pushed within seconds of being detected, even when ${IN_APP ? 'the app is' : 'the browser is'} closed.
+    ${IN_APP ? 'Install the free <b>ntfy</b> app from the Play Store, tap <b>+</b> and subscribe to the topic names below.' : 'Open a link, click <b>Subscribe</b> and allow notifications. On a phone, use the free ntfy app with the same topic names.'}</p>
+    <div class="ntfy-topics">
+      <div><span class="muted">India &amp; world:</span> <code>${esc(topic)}</code></div>
+      ${region ? `<div><span class="muted">${esc(regionName(region))}:</span> <code>${esc(topic + '-' + region)}</code></div>` : ''}
+    </div>
+    <div class="set-row" style="gap:8px;border:none">${link(topic, 'Subscribe: India &amp; world')}${region ? link(topic + '-' + region, 'Subscribe: ' + esc(regionName(region))) : ''}</div>`;
 }
 
 function renderNotifBanner() {

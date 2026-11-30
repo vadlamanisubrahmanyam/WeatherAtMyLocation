@@ -372,3 +372,6 @@ nav.tabs {
 .seg-btn { padding: 8px 14px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.85rem; }
 .notif-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: rgba(0, 201, 177, 0.35); }
 @media (min-width: 900px) { .wrap { max-width: 860px; } }
+.ntfy-link { text-decoration: none; display: inline-block; }
+.ntfy-topics { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; margin-bottom: 6px; }
+.ntfy-topics code { background: var(--surface-2); padding: 2px 6px; border-radius: 6px; user-select: all; -webkit-user-select: all; }

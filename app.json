@@ -2,7 +2,7 @@
   "expo": {
     "name": "WeatherAtMyLocation",
     "slug": "weatheratmylocation",
-    "version": "3.0.0",
+    "version": "3.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -25,7 +25,7 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED"
       ],
-      "versionCode": 8
+      "versionCode": 9
     },
     "plugins": [
       [
